@@ -1,0 +1,13 @@
+hours,arm,fid10k_1step
+1.5,meanflow,249.21
+3.0,meanflow,250.76
+4.5,meanflow,242.24
+6.0,meanflow,235.37
+7.5,meanflow,223.61
+9.0,meanflow,213.99
+1.5,ot_curriculum,318.52
+3.0,ot_curriculum,229.05
+4.5,ot_curriculum,205.41
+6.0,ot_curriculum,207.78
+7.5,ot_curriculum,184.56
+9.0,ot_curriculum,197.06

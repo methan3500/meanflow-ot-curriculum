@@ -1,0 +1,9 @@
+arm,seed,fid50k_1step,fid50k_2step,source
+meanflow,0,239.53,106.1,logged
+meanflow,2,224.07,100.06,from_logged_mean
+ot,0,223.5,86.63,logged
+ot,2,233.06,89.31,from_logged_mean
+curriculum,0,221.48,78.74,logged
+curriculum,1,225.44,64.88,from_logged_mean
+ot_curriculum,0,235.13,65.86,logged
+ot_curriculum,1,200.07,114.46,from_logged_mean

@@ -1,0 +1,305 @@
+12 run(s) left: ['meanflow_s0', 'ot_s0', 'curriculum_s0', 'ot_curriculum_s0', 'meanflow_s1', 'ot_s1', 'curriculum_s1', 'ot_curriculum_s1', 'meanflow_s2', 'ot_s2', 'curriculum_s2', 'ot_curriculum_s2']
+>> GPU 0: started meanflow_s0 (11.2 h left in the session)
+>> GPU 1: started ot_s0 (11.2 h left in the session)
+--- 0.17 h
+GPU 0: [meanflow_s0] step 400/9000 loss 0.9090 mse 3.2523
+GPU 1: [ot_s0] step 200/9000 loss 1.0191 mse 1.2467
+--- 0.33 h
+GPU 0: [meanflow_s0] step 800/9000 loss 0.9331 mse 8.5323
+GPU 1: [ot_s0] step 600/9000 loss 0.8259 mse 3.6412
+--- 0.50 h
+GPU 0: [meanflow_s0] step 1200/9000 loss 0.9763 mse 12.0612
+GPU 1: [ot_s0] step 1000/9000 loss 0.9429 mse 14.8892
+--- 0.67 h
+GPU 0: [meanflow_s0] step 1600/9000 loss 1.0486 mse 25.2296
+GPU 1: [ot_s0] step 1400/9000 loss 1.0031 mse 18.0800
+--- 0.83 h
+GPU 0: [meanflow_s0] step 2000/9000 loss 1.0664 mse 28.9051
+GPU 1: [ot_s0] step 1800/9000 loss 1.0561 mse 32.3798
+--- 1.00 h
+GPU 0: [meanflow_s0] step 2400/9000 loss 1.0635 mse 28.2138
+GPU 1: [ot_s0] step 2200/9000 loss 1.0438 mse 32.1473
+--- 1.17 h
+GPU 0: [meanflow_s0] step 2800/9000 loss 1.1390 mse 41.9487
+GPU 1: [ot_s0] step 2600/9000 loss 1.0240 mse 20.7149
+--- 1.33 h
+GPU 0: [meanflow_s0] step 3200/9000 loss 1.0593 mse 29.7969
+GPU 1: [ot_s0] step 3000/9000 loss 1.1490 mse 79.2944
+--- 1.50 h
+GPU 0: [meanflow_s0] step 3600/9000 loss 1.1164 mse 73.7361
+GPU 1: [ot_s0] step 3200/9000 loss 1.0454 mse 29.1105
+--- 1.67 h
+GPU 0: [meanflow_s0] step 4000/9000 loss 1.0952 mse 57.1802
+GPU 1: [ot_s0] step 3600/9000 loss 1.0475 mse 41.5473
+--- 1.83 h
+GPU 0: [meanflow_s0] step 4400/9000 loss 1.0683 mse 41.3740
+GPU 1: [ot_s0] step 4000/9000 loss 0.9857 mse 16.9266
+--- 2.00 h
+GPU 0: [meanflow_s0] step 4800/9000 loss 0.9975 mse 28.0029
+GPU 1: [ot_s0] step 4400/9000 loss 1.0353 mse 34.6950
+--- 2.17 h
+GPU 0: [meanflow_s0] step 5200/9000 loss 1.0746 mse 55.2632
+GPU 1: [ot_s0] step 4800/9000 loss 0.9996 mse 33.0474
+--- 2.33 h
+GPU 0: [meanflow_s0] step 5600/9000 loss 1.0339 mse 38.9977
+GPU 1: [ot_s0] step 5200/9000 loss 0.9929 mse 26.2223
+--- 2.50 h
+GPU 0: [meanflow_s0] EVAL {'step': 6000, 'train_hours': 2.3480510290463767, 'tag': 'step6000', 'fid10k_1step': 251.67354964397018}
+GPU 1: [ot_s0] step 5600/9000 loss 1.0112 mse 34.2812
+--- 2.67 h
+GPU 0: [meanflow_s0] step 6400/9000 loss 1.0312 mse 26.5997
+GPU 1: [ot_s0] step 6000/9000 loss 0.9950 mse 20.7283
+--- 2.83 h
+GPU 0: [meanflow_s0] step 6800/9000 loss 1.0816 mse 41.6463
+GPU 1: [ot_s0] step 6200/9000 loss 1.0198 mse 35.6123
+--- 3.00 h
+GPU 0: [meanflow_s0] step 7400/9000 loss 1.0692 mse 37.6879
+GPU 1: [ot_s0] step 6600/9000 loss 1.0541 mse 75.4284
+--- 3.17 h
+GPU 0: [meanflow_s0] step 7600/9000 loss 1.0851 mse 44.2441
+GPU 1: [ot_s0] step 7000/9000 loss 1.0516 mse 54.4590
+--- 3.33 h
+GPU 0: [meanflow_s0] step 8200/9000 loss 1.0320 mse 44.9246
+GPU 1: [ot_s0] step 7400/9000 loss 0.9785 mse 17.9050
+--- 3.50 h
+GPU 0: [meanflow_s0] step 8600/9000 loss 1.1999 mse 112.3761
+GPU 1: [ot_s0] step 7800/9000 loss 1.0211 mse 32.2330
+--- 3.67 h
+GPU 0: [meanflow_s0] step 9000/9000 loss 1.0433 mse 62.9475
+GPU 1: [ot_s0] step 8200/9000 loss 0.9782 mse 54.2900
+--- 3.83 h
+GPU 0: [meanflow_s0] step 9000/9000 loss 1.0433 mse 62.9475
+GPU 1: [ot_s0] step 8600/9000 loss 1.0007 mse 36.0811
+--- 4.00 h
+GPU 0: [meanflow_s0] DONE
+GPU 1: [ot_s0] step 9000/9000 loss 0.9765 mse 31.5092
+== meanflow_s0: [meanflow_s0] DONE
+>> GPU 0: started curriculum_s0 (7.2 h left in the session)
+--- 4.17 h
+GPU 1: [ot_s0] step 9000/9000 loss 0.9765 mse 31.5092
+GPU 0: [curriculum_s0] step 400/9000 loss 0.8265 mse 1.1353
+--- 4.33 h
+GPU 1: [ot_s0] DONE
+GPU 0: [curriculum_s0] step 800/9000 loss 0.8392 mse 5.4283
+== ot_s0: [ot_s0] DONE
+>> GPU 1: started ot_curriculum_s0 (6.9 h left in the session)
+--- 4.50 h
+GPU 0: [curriculum_s0] step 1200/9000 loss 0.8653 mse 7.4832
+GPU 1: [ot_curriculum_s0] step 200/9000 loss 1.0028 mse 1.0476
+--- 4.67 h
+GPU 0: [curriculum_s0] step 1600/9000 loss 0.8842 mse 5.5794
+GPU 1: [ot_curriculum_s0] step 600/9000 loss 0.7750 mse 6.1494
+--- 4.83 h
+GPU 0: [curriculum_s0] step 2000/9000 loss 1.0164 mse 23.8776
+GPU 1: [ot_curriculum_s0] step 1000/9000 loss 0.8338 mse 4.0286
+--- 5.00 h
+GPU 0: [curriculum_s0] step 2400/9000 loss 0.9663 mse 14.2441
+GPU 1: [ot_curriculum_s0] step 1400/9000 loss 0.8689 mse 5.4842
+--- 5.17 h
+GPU 0: [curriculum_s0] step 2800/9000 loss 0.9873 mse 15.6775
+GPU 1: [ot_curriculum_s0] step 1800/9000 loss 0.9240 mse 11.8219
+--- 5.33 h
+GPU 0: [curriculum_s0] step 3200/9000 loss 0.9539 mse 12.1767
+GPU 1: [ot_curriculum_s0] step 2200/9000 loss 0.9214 mse 8.9566
+--- 5.50 h
+GPU 0: [curriculum_s0] step 3600/9000 loss 1.0042 mse 18.4580
+GPU 1: [ot_curriculum_s0] step 2600/9000 loss 0.9764 mse 15.8864
+--- 5.67 h
+GPU 0: [curriculum_s0] step 4000/9000 loss 0.9998 mse 18.2644
+GPU 1: [ot_curriculum_s0] step 3000/9000 loss 0.9433 mse 12.8820
+--- 5.83 h
+GPU 0: [curriculum_s0] EVAL {'step': 4500, 'train_hours': 1.7530268400245244, 'tag': 'step4500', 'fid10k_1step': 248.78401186677075}
+GPU 1: [ot_curriculum_s0] step 3200/9000 loss 0.9451 mse 13.4074
+--- 6.00 h
+GPU 0: [curriculum_s0] step 4800/9000 loss 1.0370 mse 23.1422
+GPU 1: [ot_curriculum_s0] step 3600/9000 loss 1.0267 mse 26.1673
+--- 6.17 h
+GPU 0: [curriculum_s0] step 5200/9000 loss 0.9919 mse 15.1554
+GPU 1: [ot_curriculum_s0] step 4000/9000 loss 1.0466 mse 45.5563
+--- 6.33 h
+GPU 0: [curriculum_s0] step 5600/9000 loss 1.0654 mse 72.6933
+GPU 1: [ot_curriculum_s0] EVAL {'step': 4500, 'train_hours': 1.9180245863066778, 'tag': 'step4500', 'fid10k_1step': 237.06923414784424}
+--- 6.50 h
+GPU 0: [curriculum_s0] EVAL {'step': 6000, 'train_hours': 2.337634405626191, 'tag': 'step6000', 'fid10k_1step': 241.36385471814242}
+GPU 1: [ot_curriculum_s0] step 4800/9000 loss 1.0476 mse 33.9266
+--- 6.67 h
+GPU 0: [curriculum_s0] step 6400/9000 loss 1.1496 mse 120.3613
+GPU 1: [ot_curriculum_s0] step 5200/9000 loss 1.1153 mse 62.6153
+--- 6.83 h
+GPU 0: [curriculum_s0] step 7000/9000 loss 1.0762 mse 48.2612
+GPU 1: [ot_curriculum_s0] step 5600/9000 loss 1.1341 mse 77.6010
+--- 7.00 h
+GPU 0: [curriculum_s0] step 7400/9000 loss 1.0385 mse 35.1926
+GPU 1: [ot_curriculum_s0] EVAL {'step': 6000, 'train_hours': 2.559166207777129, 'tag': 'step6000', 'fid10k_1step': 241.06682093247278}
+--- 7.17 h
+GPU 0: [curriculum_s0] step 7800/9000 loss 1.0606 mse 37.2303
+GPU 1: [ot_curriculum_s0] step 6200/9000 loss 1.0681 mse 44.3536
+--- 7.33 h
+GPU 0: [curriculum_s0] step 8200/9000 loss 1.1454 mse 222.2870
+GPU 1: [ot_curriculum_s0] step 6600/9000 loss 1.1634 mse 173.2926
+--- 7.50 h
+GPU 0: [curriculum_s0] step 8600/9000 loss 1.0769 mse 56.1715
+GPU 1: [ot_curriculum_s0] step 7000/9000 loss 1.0592 mse 59.3169
+--- 7.67 h
+GPU 0: [curriculum_s0] step 9000/9000 loss 1.0625 mse 66.5768
+GPU 1: [ot_curriculum_s0] EVAL {'step': 7500, 'train_hours': 3.2027689743041994, 'tag': 'step7500', 'fid10k_1step': 237.9590681928284}
+--- 7.83 h
+GPU 0: [curriculum_s0] DONE
+GPU 1: [ot_curriculum_s0] step 7800/9000 loss 1.0910 mse 105.4695
+== curriculum_s0: [curriculum_s0] DONE
+>> GPU 0: started meanflow_s1 (3.4 h left in the session)
+--- 8.00 h
+GPU 1: [ot_curriculum_s0] step 8200/9000 loss 1.0154 mse 29.3107
+GPU 0: [meanflow_s1] step 400/9000 loss 0.8957 mse 2.9852
+--- 8.17 h
+GPU 1: [ot_curriculum_s0] step 8600/9000 loss 1.0602 mse 46.5845
+GPU 0: [meanflow_s1] step 800/9000 loss 0.9447 mse 9.4620
+--- 8.33 h
+GPU 1: [ot_curriculum_s0] step 9000/9000 loss 1.1485 mse 207.3596
+GPU 0: [meanflow_s1] step 1200/9000 loss 1.0337 mse 22.7791
+--- 8.50 h
+GPU 1: [ot_curriculum_s0] step 9000/9000 loss 1.1485 mse 207.3596
+GPU 0: [meanflow_s1] step 1600/9000 loss 1.1722 mse 81.1562
+--- 8.67 h
+GPU 1: [ot_curriculum_s0] DONE
+GPU 0: [meanflow_s1] step 2000/9000 loss 1.0794 mse 34.9200
+== ot_curriculum_s0: [ot_curriculum_s0] DONE
+>> GPU 1: started ot_s1 (2.5 h left in the session)
+--- 8.83 h
+GPU 0: [meanflow_s1] step 2400/9000 loss 1.0822 mse 30.4584
+GPU 1: [ot_s1] step 400/9000 loss 0.8872 mse 3.1718
+--- 9.00 h
+GPU 0: [meanflow_s1] step 2800/9000 loss 1.0661 mse 42.9296
+GPU 1: [ot_s1] step 600/9000 loss 0.8670 mse 5.5382
+--- 9.17 h
+GPU 0: [meanflow_s1] step 3200/9000 loss 1.0144 mse 19.9430
+GPU 1: [ot_s1] step 1000/9000 loss 0.9004 mse 6.7365
+--- 9.33 h
+GPU 0: [meanflow_s1] step 3600/9000 loss 1.0647 mse 55.6370
+GPU 1: [ot_s1] step 1400/9000 loss 0.9978 mse 16.2283
+--- 9.50 h
+GPU 0: [meanflow_s1] step 4000/9000 loss 1.1444 mse 74.1644
+GPU 1: [ot_s1] step 1800/9000 loss 1.0382 mse 24.0192
+--- 9.67 h
+GPU 0: [meanflow_s1] EVAL {'step': 4500, 'train_hours': 1.751073631975386, 'tag': 'step4500', 'fid10k_1step': 244.96899109343613}
+GPU 1: [ot_s1] step 2200/9000 loss 1.0293 mse 26.6667
+--- 9.83 h
+GPU 0: [meanflow_s1] step 4800/9000 loss 1.0504 mse 36.5795
+GPU 1: [ot_s1] step 2600/9000 loss 1.0580 mse 32.3840
+--- 10.00 h
+GPU 0: [meanflow_s1] step 5200/9000 loss 1.0377 mse 28.3532
+GPU 1: [ot_s1] step 3000/9000 loss 0.9848 mse 17.6139
+--- 10.17 h
+GPU 0: [meanflow_s1] step 5800/9000 loss 1.1359 mse 58.5985
+GPU 1: [ot_s1] step 3200/9000 loss 0.9790 mse 17.0199
+--- 10.33 h
+GPU 0: [meanflow_s1] EVAL {'step': 6000, 'train_hours': 2.334788419008255, 'tag': 'step6000', 'fid10k_1step': 240.3041484543987}
+GPU 1: [ot_s1] step 3600/9000 loss 1.0235 mse 32.2312
+--- 10.50 h
+GPU 0: [meanflow_s1] step 6600/9000 loss 1.0957 mse 59.1884
+GPU 1: [ot_s1] step 4000/9000 loss 1.0744 mse 39.3478
+--- 10.67 h
+GPU 0: [meanflow_s1] step 7000/9000 loss 1.0438 mse 44.2725
+GPU 1: [ot_s1] step 4400/9000 loss 1.1056 mse 74.4963
+--- 10.83 h
+GPU 0: [meanflow_s1] PAUSED at step 7111/9000: the session is ending. The next session resumes it.
+GPU 1: [ot_s1] PAUSED at step 4558/9000: the session is ending. The next session resumes it.
+== meanflow_s1: [meanflow_s1] PAUSED at step 7111/9000: the session is ending. The next session resumes it.
+== ot_s1: [ot_s1] PAUSED at step 4558/9000: the session is ending. The next session resumes it.
+session queue ended; failed: none
+# results so far (all sessions): mean +- std over seeds, and each arm's difference from plain MeanFlow on the same seed
+import pandas as pd, numpy as np, matplotlib.pyplot as plt
+from IPython.display import Image, display
+rows = []
+for f in sorted(glob.glob("runs/*/final.json")):
+    r = json.load(open(f)); r["run"] = os.path.basename(os.path.dirname(f)); rows.append(r)
+runs = pd.DataFrame(rows)
+order = [a for a in ARMS]
+fids = [c for c in runs.columns if c.startswith("fid") and c.endswith("step")] if len(runs) else []
+if len(runs):
+    runs.to_csv("ablation_runs.csv", index=False)
+if len(runs) and not fids:
+    print(f"{len(runs)} finished run(s), but none has an FID value")
+elif len(runs):
+    summ = runs.groupby("arm")[fids].agg(["mean", "std", "count"]).reindex([a for a in order if a in set(runs.arm)])
+    print("FID by arm (lower is better):"); print(summ.round(2).to_string()); summ.to_csv("ablation_summary.csv")
+    if "meanflow" in set(runs.arm):
+        base = runs[runs.arm == "meanflow"].set_index("seed")
+        print("\nDifference from plain MeanFlow on the same seed (negative = better):")
+        for a in order[1:]:
+            sub = runs[runs.arm == a].set_index("seed")
+            common = sorted(set(sub.index) & set(base.index))
+            if common:
+                for c in fids:
+                    dlt = sub.loc[common, c] - base.loc[common, c]
+                    print(f"  {a:14s} {c}: {dlt.mean():+7.2f} (sd {dlt.std() if len(dlt) > 1 else float('nan'):.2f}, seeds {common})")
+else:
+    print("no finished runs yet")
+
+# FID-10k (one step) during training, mean over seeds
+fig, ax = plt.subplots(figsize=(5.5, 3.8))
+for a in order:
+    pts = []
+    for f in glob.glob(f"runs/{a}_s*/fid.jsonl"):
+        for l in open(f):
+            d = json.loads(l)
+            if d.get("tag", "").startswith("step") and "fid10k_1step" in d:
+                pts.append((d["step"], d["fid10k_1step"]))
+    if pts:
+        df = pd.DataFrame(pts, columns=["step", "fid"]).groupby("step").fid.mean()
+        ax.plot(df.index, df.values, marker="o", label=a)
+ax.set_xlabel("training step"); ax.set_ylabel("one-step FID-10k (mean over seeds)"); ax.legend(); fig.tight_layout()
+fig.savefig("fid_vs_steps.png", dpi=150); plt.show()
+
+# gradient conflict between the two parts of the MeanFlow loss, mean over seeds (negative = they pull apart)
+fig, ax = plt.subplots(figsize=(5.5, 3.8))
+for a in order:
+    pts = [json.loads(l) for f in glob.glob(f"runs/{a}_s*/diag.jsonl") for l in open(f)]
+    if pts:
+        df = pd.DataFrame(pts).groupby("step").cos.mean()
+        ax.plot(df.index, df.values, marker=".", label=a)
+ax.axhline(0, color="grey", lw=0.8)
+ax.set_xlabel("training step"); ax.set_ylabel("cosine of the two gradient parts"); ax.legend(); fig.tight_layout()
+fig.savefig("gradient_conflict.png", dpi=150); plt.show()
+
+for a in order:
+    g = f"runs/{a}_s0/samples_final_1step.png"
+    if os.path.exists(g):
+        print(g); display(Image(g))
+
+left = [f"{a}_s{s}" for a, s in JOBS if state(a, s) != "done"]
+print(f"\n{len(JOBS) - len(left)}/{len(JOBS)} runs done.")
+if left:
+    print("Still to run:", left)
+    print("Next session: open this notebook, Add Input -> Your Work -> this notebook (latest version's output), "
+          "then Save Version -> Save & Run All. Finished runs are kept and paused runs resume.")
+else:
+    print("All runs done.")
+FID by arm (lower is better):
+              fid50k_1step           fid50k_2step          
+                      mean std count         mean std count
+arm                                                        
+meanflow            239.53 NaN     1       106.10 NaN     1
+ot                  223.50 NaN     1        86.63 NaN     1
+curriculum          221.48 NaN     1        78.74 NaN     1
+ot_curriculum       235.13 NaN     1        65.86 NaN     1
+
+Difference from plain MeanFlow on the same seed (negative = better):
+  ot             fid50k_1step:  -16.03 (sd nan, seeds [0])
+  ot             fid50k_2step:  -19.47 (sd nan, seeds [0])
+  curriculum     fid50k_1step:  -18.04 (sd nan, seeds [0])
+  curriculum     fid50k_2step:  -27.36 (sd nan, seeds [0])
+  ot_curriculum  fid50k_1step:   -4.40 (sd nan, seeds [0])
+  ot_curriculum  fid50k_2step:  -40.24 (sd nan, seeds [0])
+
+
+runs/meanflow_s0/samples_final_1step.png
+
+runs/ot_s0/samples_final_1step.png
+
+runs/curriculum_s0/samples_final_1step.png
+
+runs/ot_curriculum_s0/samples_final_1step.png
+
+4/12 runs done.
+Still to run: ['meanflow_s1', 'ot_s1', 'curriculum_s1', 'ot_curriculum_s1', 'meanflow_s2', 'ot_s2', 'curriculum_s2', 'ot_curriculum_s2']

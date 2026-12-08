@@ -1,0 +1,536 @@
+Downloading: "https://github.com/mseitzer/pytorch-fid/releases/download/fid_weights/pt_inception-2015-12-05-6726825d.pth" to /root/.cache/torch/hub/checkpoints/pt_inception-2015-12-05-6726825d.pth
+prepared data and FID stats
+
+
+# quick check (about 3 minutes): both arms train briefly on the real setup, so an error shows now, not hours later
+CHECK_SECONDS = 60
+def quick(arm, gpu):
+    env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu))
+    return subprocess.Popen([sys.executable, "onestep_train.py", "--arm", arm, "--out", "gpu_check", "--no_fid",
+                             "--train_seconds", str(CHECK_SECONDS), "--diag_every", "5" if CHECK_SECONDS < 10 else "100", "--final_n", "500"] + EXTRA_ARGS.split(),
+                            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+results = []
+if N_GPU >= 2:   # side by side, one arm per GPU
+    procs = [quick(a, i) for i, a in enumerate(["meanflow", "ot_curriculum"])]
+    results = [(p, p.communicate()[0]) for p in procs]
+else:            # one after the other
+    for a in ["meanflow", "ot_curriculum"]:
+        p = quick(a, 0); results.append((p, p.communicate()[0]))
+ok = True
+for p, out in results:
+    print("\n".join(l for l in out.splitlines() if "Warning" not in l and "warn(" not in l)[-1500:])
+    ok &= p.returncode == 0
+assert ok, "the quick check failed: read the error above before the long run"
+import shutil; shutil.rmtree("gpu_check", ignore_errors=True)
+print("quick check passed")
+[meanflow] params 14.6M device cuda
+[meanflow] EVAL {'step': 11, 'train_hours': 0.008629800346162585, 'tag': 'h0.0'}
+[meanflow] EVAL {'step': 30, 'train_hours': 0.01706198705567254, 'tag': 'final'}
+[meanflow] DONE
+[ot_curriculum] params 14.6M device cuda
+[ot_curriculum] EVAL {'step': 16, 'train_hours': 0.008682958285013835, 'tag': 'h0.0'}
+[ot_curriculum] EVAL {'step': 37, 'train_hours': 0.01670843137635125, 'tag': 'final'}
+[ot_curriculum] DONE
+quick check passed
+# train both arms; with 2+ GPUs they run side by side, otherwise one after the other at half the hours
+arms = ["meanflow", "ot_curriculum"]
+def launch(arm, gpu, hours):
+    env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu))
+    cmd = [sys.executable, "onestep_train.py", "--arm", arm, "--train_hours", str(hours),
+           "--eval_every_hours", str(EVAL_EVERY_HOURS), "--deadline", str(DEADLINE)] + EXTRA_ARGS.split()
+    return subprocess.Popen(cmd, env=env, stdout=open(f"{arm}.out", "a"), stderr=subprocess.STDOUT)
+
+def tail(arm, n=2):
+    try: return "".join(open(f"{arm}.out").readlines()[-n:])
+    except FileNotFoundError: return ""
+
+start = time.time()
+if N_GPU >= 2:
+    procs = [launch(a, i, TRAIN_HOURS) for i, a in enumerate(arms)]
+else:
+    procs = []
+    for a in arms:
+        p = launch(a, 0, TRAIN_HOURS / 2); procs.append(p)
+        while p.poll() is None:
+            time.sleep(600 if TRAIN_HOURS > 0.1 else 2); print(f"{(time.time()-start)/3600:.2f} h", tail(a), flush=True)
+while any(p.poll() is None for p in procs):
+    time.sleep(600 if TRAIN_HOURS > 0.1 else 2)
+    print(f"--- {(time.time()-start)/3600:.2f} h elapsed"); [print(tail(a)) for a in arms]
+for a, p in zip(arms, procs):
+    print(a, "exit code", p.returncode); print(tail(a, 5))
+--- 0.17 h elapsed
+[meanflow] speed 0.59 steps/s -> about 20007 steps in the budget
+[meanflow] step 200 h 0.09 loss 1.0271 mse 1.2527
+
+[ot_curriculum] speed 0.65 steps/s -> about 22318 steps in the budget
+[ot_curriculum] step 200 h 0.09 loss 0.9995 mse 1.0266
+
+--- 0.33 h elapsed
+[meanflow] step 400 h 0.19 loss 0.9091 mse 3.2698
+[meanflow] step 600 h 0.28 loss 0.8693 mse 4.4422
+
+[ot_curriculum] step 600 h 0.25 loss 0.6765 mse 1.1615
+[ot_curriculum] step 800 h 0.33 loss 0.6976 mse 1.2711
+
+--- 0.50 h elapsed
+[meanflow] step 800 h 0.37 loss 0.9352 mse 8.8725
+[meanflow] step 1000 h 0.46 loss 0.9432 mse 8.7199
+
+[ot_curriculum] step 1000 h 0.41 loss 0.7088 mse 5.2519
+[ot_curriculum] step 1200 h 0.50 loss 0.7525 mse 2.9625
+
+--- 0.67 h elapsed
+[meanflow] step 1200 h 0.55 loss 0.9956 mse 15.6027
+[meanflow] step 1400 h 0.64 loss 0.9702 mse 13.4647
+
+[ot_curriculum] step 1400 h 0.58 loss 0.8036 mse 11.7747
+[ot_curriculum] step 1600 h 0.66 loss 0.7985 mse 146.8422
+
+--- 0.83 h elapsed
+[meanflow] step 1600 h 0.73 loss 0.9971 mse 15.1528
+[meanflow] step 1800 h 0.83 loss 0.9703 mse 12.5137
+
+[ot_curriculum] step 1800 h 0.74 loss 0.7909 mse 9.6540
+[ot_curriculum] step 2000 h 0.83 loss 0.8216 mse 15.0392
+
+--- 1.00 h elapsed
+[meanflow] step 1800 h 0.83 loss 0.9703 mse 12.5137
+[meanflow] step 2000 h 0.92 loss 1.0099 mse 17.2815
+
+[ot_curriculum] step 2200 h 0.91 loss 0.8630 mse 28.7051
+[ot_curriculum] step 2400 h 0.99 loss 0.9723 mse 223.5586
+
+--- 1.17 h elapsed
+[meanflow] step 2200 h 1.01 loss 1.0022 mse 17.7604
+[meanflow] step 2400 h 1.10 loss 1.0247 mse 27.7354
+
+[ot_curriculum] step 2600 h 1.07 loss 0.8292 mse 57.6299
+[ot_curriculum] step 2800 h 1.15 loss 0.9202 mse 128.8746
+
+--- 1.33 h elapsed
+[meanflow] step 2600 h 1.19 loss 1.1066 mse 69.0878
+[meanflow] step 2800 h 1.28 loss 1.0627 mse 28.9533
+
+[ot_curriculum] step 3000 h 1.24 loss 0.8982 mse 128.0522
+[ot_curriculum] step 3200 h 1.32 loss 0.9770 mse 49.9830
+
+--- 1.50 h elapsed
+[meanflow] step 3000 h 1.37 loss 1.0267 mse 25.0629
+[meanflow] step 3200 h 1.46 loss 1.0542 mse 31.9029
+
+[ot_curriculum] step 3400 h 1.40 loss 0.9530 mse 34.1104
+[ot_curriculum] step 3600 h 1.48 loss 0.9741 mse 38.3661
+
+--- 1.67 h elapsed
+[meanflow] EVAL {'step': 3280, 'train_hours': 1.500308218664593, 'tag': 'h1.5', 'fid10k_1step': 249.21387577976023}
+[meanflow] step 3400 h 1.56 loss 1.0615 mse 35.0332
+
+[ot_curriculum] EVAL {'step': 3641, 'train_hours': 1.5000406878524357, 'tag': 'h1.5', 'fid10k_1step': 318.520867114099}
+[ot_curriculum] step 3800 h 1.57 loss 0.9492 mse 26.1092
+
+--- 1.83 h elapsed
+[meanflow] step 3600 h 1.65 loss 1.0958 mse 44.2348
+[meanflow] step 3800 h 1.74 loss 1.0485 mse 32.2914
+
+[ot_curriculum] step 4000 h 1.65 loss 0.9719 mse 68.7684
+[ot_curriculum] step 4200 h 1.73 loss 0.9603 mse 43.7761
+
+--- 2.00 h elapsed
+[meanflow] step 4000 h 1.83 loss 1.1377 mse 115.1260
+[meanflow] step 4200 h 1.92 loss 1.1186 mse 67.1131
+
+[ot_curriculum] step 4400 h 1.81 loss 0.9567 mse 26.3287
+[ot_curriculum] step 4600 h 1.89 loss 0.9362 mse 33.2880
+
+--- 2.17 h elapsed
+[meanflow] step 4400 h 2.01 loss 1.0883 mse 119.7357
+[meanflow] step 4600 h 2.10 loss 1.0431 mse 43.4758
+
+[ot_curriculum] step 4800 h 1.98 loss 0.9785 mse 39.6325
+[ot_curriculum] step 5000 h 2.06 loss 0.9209 mse 14.6487
+
+--- 2.33 h elapsed
+[meanflow] step 4800 h 2.19 loss 1.0623 mse 45.6184
+[meanflow] step 5000 h 2.29 loss 1.0448 mse 33.1780
+
+[ot_curriculum] step 5200 h 2.14 loss 0.9647 mse 24.3219
+[ot_curriculum] step 5400 h 2.22 loss 0.9699 mse 27.5014
+
+--- 2.50 h elapsed
+[meanflow] step 5000 h 2.29 loss 1.0448 mse 33.1780
+[meanflow] step 5200 h 2.38 loss 1.0443 mse 31.8737
+
+[ot_curriculum] step 5600 h 2.31 loss 1.0166 mse 31.3561
+[ot_curriculum] step 5800 h 2.39 loss 0.9443 mse 14.4041
+
+--- 2.67 h elapsed
+[meanflow] step 5400 h 2.47 loss 1.0502 mse 49.2339
+[meanflow] step 5600 h 2.56 loss 1.0052 mse 22.9015
+
+[ot_curriculum] step 6000 h 2.47 loss 1.0059 mse 26.5604
+[ot_curriculum] step 6200 h 2.55 loss 1.0191 mse 30.2389
+
+--- 2.83 h elapsed
+[meanflow] step 5800 h 2.65 loss 1.1004 mse 97.0567
+[meanflow] step 6000 h 2.74 loss 0.9736 mse 16.1235
+
+[ot_curriculum] step 6400 h 2.63 loss 0.9822 mse 19.8306
+[ot_curriculum] step 6600 h 2.72 loss 0.9938 mse 24.5532
+
+--- 3.00 h elapsed
+[meanflow] step 6200 h 2.83 loss 1.0443 mse 34.5034
+[meanflow] step 6400 h 2.92 loss 1.0273 mse 23.6947
+
+[ot_curriculum] step 6800 h 2.80 loss 1.0286 mse 31.7973
+[ot_curriculum] step 7000 h 2.88 loss 1.0930 mse 61.5127
+
+--- 3.17 h elapsed
+[meanflow] EVAL {'step': 6567, 'train_hours': 3.000456631978353, 'tag': 'h3.0', 'fid10k_1step': 250.7627564419418}
+[meanflow] step 6600 h 3.02 loss 1.1265 mse 77.5960
+
+[ot_curriculum] EVAL {'step': 7290, 'train_hours': 3.00017304678758, 'tag': 'h3.0', 'fid10k_1step': 229.0501077098695}
+[ot_curriculum] step 7400 h 3.05 loss 1.0014 mse 33.5937
+
+--- 3.33 h elapsed
+[meanflow] step 6800 h 3.11 loss 1.0814 mse 41.6661
+[meanflow] step 7000 h 3.20 loss 1.0454 mse 37.4645
+
+[ot_curriculum] step 7600 h 3.13 loss 0.9541 mse 21.9395
+[ot_curriculum] step 7800 h 3.21 loss 0.9748 mse 26.0061
+
+--- 3.50 h elapsed
+[meanflow] step 7200 h 3.29 loss 1.0078 mse 23.0744
+[meanflow] step 7400 h 3.38 loss 1.0308 mse 28.3607
+
+[ot_curriculum] step 8000 h 3.29 loss 0.9948 mse 44.5011
+[ot_curriculum] step 8200 h 3.37 loss 1.0421 mse 60.4384
+
+--- 3.67 h elapsed
+[meanflow] step 7600 h 3.47 loss 1.0068 mse 18.7828
+[meanflow] step 7800 h 3.56 loss 0.9948 mse 25.0204
+
+[ot_curriculum] step 8400 h 3.46 loss 1.0001 mse 46.7803
+[ot_curriculum] step 8600 h 3.54 loss 0.9719 mse 23.4511
+
+--- 3.83 h elapsed
+[meanflow] step 8000 h 3.65 loss 1.0125 mse 37.6600
+[meanflow] step 8200 h 3.75 loss 1.0114 mse 33.5178
+
+[ot_curriculum] step 8800 h 3.62 loss 0.9931 mse 25.0977
+[ot_curriculum] step 9000 h 3.70 loss 0.9745 mse 39.1017
+
+--- 4.00 h elapsed
+[meanflow] step 8400 h 3.84 loss 1.0537 mse 75.3987
+[meanflow] step 8600 h 3.93 loss 1.0982 mse 86.1738
+
+[ot_curriculum] step 9200 h 3.79 loss 0.9684 mse 20.6206
+[ot_curriculum] step 9400 h 3.87 loss 1.0098 mse 33.2994
+
+--- 4.17 h elapsed
+[meanflow] step 8600 h 3.93 loss 1.0982 mse 86.1738
+[meanflow] step 8800 h 4.02 loss 1.0286 mse 63.2748
+
+[ot_curriculum] step 9600 h 3.95 loss 1.1036 mse 111.6721
+[ot_curriculum] step 9800 h 4.03 loss 1.0393 mse 100.6865
+
+--- 4.33 h elapsed
+[meanflow] step 9000 h 4.11 loss 1.0144 mse 24.6611
+[meanflow] step 9200 h 4.20 loss 1.1122 mse 65.3781
+
+[ot_curriculum] step 10000 h 4.11 loss 1.0774 mse 153.7789
+[ot_curriculum] step 10200 h 4.20 loss 0.9786 mse 26.4943
+
+--- 4.50 h elapsed
+[meanflow] step 9400 h 4.30 loss 1.0826 mse 56.3972
+[meanflow] step 9600 h 4.39 loss 1.0587 mse 40.6008
+
+[ot_curriculum] step 10400 h 4.28 loss 0.8945 mse 9.3396
+[ot_curriculum] step 10600 h 4.36 loss 0.9183 mse 12.8391
+
+--- 4.67 h elapsed
+[meanflow] EVAL {'step': 9849, 'train_hours': 4.500376498831643, 'tag': 'h4.5', 'fid10k_1step': 242.2363827492309}
+[meanflow] step 10000 h 4.57 loss 1.1546 mse 137.4910
+
+[ot_curriculum] EVAL {'step': 10939, 'train_hours': 4.500285148355696, 'tag': 'h4.5', 'fid10k_1step': 205.40526081211976}
+[ot_curriculum] step 11000 h 4.53 loss 0.9947 mse 28.2425
+
+--- 4.83 h elapsed
+[meanflow] step 10000 h 4.57 loss 1.1546 mse 137.4910
+[meanflow] step 10200 h 4.66 loss 1.1818 mse 521.1532
+
+[ot_curriculum] step 11200 h 4.61 loss 1.0699 mse 82.8203
+[ot_curriculum] step 11400 h 4.69 loss 1.0695 mse 142.4520
+
+--- 5.00 h elapsed
+[meanflow] step 10400 h 4.75 loss 1.1594 mse 170.7470
+[meanflow] step 10600 h 4.84 loss 1.0012 mse 29.0038
+
+[ot_curriculum] step 11600 h 4.77 loss 0.9326 mse 22.3324
+[ot_curriculum] step 11800 h 4.85 loss 0.9585 mse 29.3627
+
+--- 5.17 h elapsed
+[meanflow] step 10800 h 4.94 loss 0.9992 mse 25.9549
+[meanflow] step 11000 h 5.03 loss 1.0452 mse 38.6960
+
+[ot_curriculum] step 12000 h 4.94 loss 0.9482 mse 17.1214
+[ot_curriculum] step 12200 h 5.02 loss 1.0625 mse 80.8272
+
+--- 5.33 h elapsed
+[meanflow] step 11200 h 5.12 loss 1.0435 mse 47.6627
+[meanflow] step 11400 h 5.21 loss 1.0017 mse 29.6759
+
+[ot_curriculum] step 12400 h 5.10 loss 1.0340 mse 53.4292
+[ot_curriculum] step 12600 h 5.18 loss 1.1116 mse 199.8038
+
+--- 5.50 h elapsed
+[meanflow] step 11600 h 5.30 loss 1.0451 mse 34.5072
+[meanflow] step 11800 h 5.40 loss 1.0412 mse 125.0893
+
+[ot_curriculum] step 12800 h 5.27 loss 1.0356 mse 36.9779
+[ot_curriculum] step 13000 h 5.35 loss 1.0218 mse 51.2006
+
+--- 5.67 h elapsed
+[meanflow] step 11800 h 5.40 loss 1.0412 mse 125.0893
+[meanflow] step 12000 h 5.49 loss 1.1446 mse 86.8903
+
+[ot_curriculum] step 13200 h 5.43 loss 0.9743 mse 30.2443
+[ot_curriculum] step 13400 h 5.51 loss 0.9986 mse 36.6209
+
+--- 5.83 h elapsed
+[meanflow] step 12200 h 5.58 loss 1.0890 mse 59.7407
+[meanflow] step 12400 h 5.67 loss 1.0956 mse 177.6190
+
+[ot_curriculum] step 13600 h 5.59 loss 1.0040 mse 33.7523
+[ot_curriculum] step 13800 h 5.68 loss 1.0471 mse 74.7581
+
+--- 6.00 h elapsed
+[meanflow] step 12600 h 5.76 loss 1.0589 mse 51.5531
+[meanflow] step 12800 h 5.85 loss 0.9889 mse 17.7250
+
+[ot_curriculum] step 14000 h 5.76 loss 1.1219 mse 113.0711
+[ot_curriculum] step 14200 h 5.84 loss 1.0416 mse 91.4283
+
+--- 6.17 h elapsed
+[meanflow] EVAL {'step': 13121, 'train_hours': 6.000352047681808, 'tag': 'h6.0', 'fid10k_1step': 235.3744832620618}
+[meanflow] step 13200 h 6.04 loss 1.0146 mse 23.4612
+
+[ot_curriculum] EVAL {'step': 14588, 'train_hours': 6.000217888686392, 'tag': 'h6.0', 'fid10k_1step': 207.78291264428148}
+[ot_curriculum] step 14600 h 6.01 loss 0.9932 mse 29.5926
+
+--- 6.33 h elapsed
+[meanflow] step 13200 h 6.04 loss 1.0146 mse 23.4612
+[meanflow] step 13400 h 6.13 loss 1.0576 mse 35.1561
+
+[ot_curriculum] step 14800 h 6.09 loss 1.0115 mse 38.6358
+[ot_curriculum] step 15000 h 6.17 loss 1.1105 mse 208.9164
+
+--- 6.50 h elapsed
+[meanflow] step 13600 h 6.22 loss 1.0284 mse 24.2747
+[meanflow] step 13800 h 6.31 loss 1.0498 mse 78.9081
+
+[ot_curriculum] step 15200 h 6.25 loss 1.0785 mse 66.3399
+[ot_curriculum] step 15400 h 6.33 loss 1.0219 mse 46.7562
+
+--- 6.67 h elapsed
+[meanflow] step 14000 h 6.40 loss 0.9968 mse 42.3852
+[meanflow] step 14200 h 6.50 loss 1.0639 mse 69.2578
+
+[ot_curriculum] step 15600 h 6.42 loss 1.0371 mse 48.7846
+[ot_curriculum] step 15800 h 6.50 loss 0.9829 mse 41.7396
+
+--- 6.83 h elapsed
+[meanflow] step 14400 h 6.59 loss 1.0453 mse 45.0288
+[meanflow] step 14600 h 6.68 loss 0.9891 mse 36.8446
+
+[ot_curriculum] step 16000 h 6.58 loss 0.9943 mse 45.5394
+[ot_curriculum] step 16200 h 6.66 loss 0.9623 mse 29.0736
+
+--- 7.00 h elapsed
+[meanflow] step 14800 h 6.77 loss 0.9565 mse 12.8307
+[meanflow] step 15000 h 6.86 loss 1.1302 mse 113.3262
+
+[ot_curriculum] step 16400 h 6.75 loss 0.9457 mse 25.0587
+[ot_curriculum] step 16600 h 6.83 loss 0.9741 mse 25.7954
+
+--- 7.17 h elapsed
+[meanflow] step 15200 h 6.95 loss 1.0865 mse 321.2932
+[meanflow] step 15400 h 7.05 loss 0.9635 mse 15.2173
+
+[ot_curriculum] step 16800 h 6.91 loss 1.0033 mse 44.2767
+[ot_curriculum] step 17000 h 6.99 loss 1.0574 mse 133.7218
+
+--- 7.33 h elapsed
+[meanflow] step 15400 h 7.05 loss 0.9635 mse 15.2173
+[meanflow] step 15600 h 7.14 loss 1.0718 mse 55.9246
+
+[ot_curriculum] step 17200 h 7.07 loss 1.1491 mse 154.5070
+[ot_curriculum] step 17400 h 7.16 loss 1.1427 mse 1936.1657
+
+--- 7.50 h elapsed
+[meanflow] step 15800 h 7.23 loss 1.1076 mse 95.6989
+[meanflow] step 16000 h 7.32 loss 1.0852 mse 91.0509
+
+[ot_curriculum] step 17600 h 7.24 loss 0.9525 mse 36.6039
+[ot_curriculum] step 17800 h 7.32 loss 1.1069 mse 196.4059
+
+--- 7.67 h elapsed
+[meanflow] EVAL {'step': 16391, 'train_hours': 7.500250130229526, 'tag': 'h7.5', 'fid10k_1step': 223.60582144715733}
+[meanflow] step 16400 h 7.50 loss 1.0310 mse 33.7542
+
+[ot_curriculum] step 18200 h 7.48 loss 1.2188 mse 321.5382
+[ot_curriculum] EVAL {'step': 18239, 'train_hours': 7.500403417282635, 'tag': 'h7.5', 'fid10k_1step': 184.55784826282405}
+
+--- 7.83 h elapsed
+[meanflow] step 16600 h 7.60 loss 1.0897 mse 136.4601
+[meanflow] step 16800 h 7.69 loss 0.9840 mse 28.6792
+
+[ot_curriculum] step 18400 h 7.57 loss 1.0307 mse 46.2161
+[ot_curriculum] step 18600 h 7.65 loss 1.0620 mse 70.6865
+
+--- 8.00 h elapsed
+[meanflow] step 16800 h 7.69 loss 0.9840 mse 28.6792
+[meanflow] step 17000 h 7.78 loss 1.0099 mse 22.6813
+
+[ot_curriculum] step 18800 h 7.73 loss 1.0243 mse 28.6182
+[ot_curriculum] step 19000 h 7.81 loss 1.0841 mse 114.3141
+
+--- 8.17 h elapsed
+[meanflow] step 17200 h 7.87 loss 1.0880 mse 97.0526
+[meanflow] step 17400 h 7.96 loss 1.0261 mse 31.8025
+
+[ot_curriculum] step 19200 h 7.90 loss 0.9711 mse 25.8229
+[ot_curriculum] step 19400 h 7.98 loss 0.9829 mse 31.2877
+
+--- 8.33 h elapsed
+[meanflow] step 17600 h 8.05 loss 1.0235 mse 32.0409
+[meanflow] step 17800 h 8.15 loss 1.1271 mse 237.8087
+
+[ot_curriculum] step 19600 h 8.06 loss 0.9954 mse 39.6956
+[ot_curriculum] step 19800 h 8.14 loss 1.0136 mse 63.0140
+
+--- 8.50 h elapsed
+[meanflow] step 18000 h 8.24 loss 0.9904 mse 19.8002
+[meanflow] step 18200 h 8.33 loss 1.0628 mse 76.1149
+
+[ot_curriculum] step 20000 h 8.22 loss 1.0419 mse 113.6200
+[ot_curriculum] step 20200 h 8.31 loss 1.1209 mse 231.0524
+
+--- 8.67 h elapsed
+[meanflow] step 18400 h 8.42 loss 0.9917 mse 29.6433
+[meanflow] step 18600 h 8.51 loss 1.0506 mse 47.3518
+
+[ot_curriculum] step 20400 h 8.39 loss 1.1073 mse 102.8011
+[ot_curriculum] step 20600 h 8.47 loss 1.0860 mse 141.7230
+
+--- 8.83 h elapsed
+[meanflow] step 18600 h 8.51 loss 1.0506 mse 47.3518
+[meanflow] step 18800 h 8.61 loss 1.0368 mse 35.4594
+
+[ot_curriculum] step 20800 h 8.55 loss 1.1083 mse 132.4827
+[ot_curriculum] step 21000 h 8.64 loss 1.0656 mse 58.5781
+
+--- 9.00 h elapsed
+[meanflow] step 19000 h 8.70 loss 1.1271 mse 96.9971
+[meanflow] step 19200 h 8.79 loss 1.0882 mse 49.6083
+
+[ot_curriculum] step 21200 h 8.72 loss 1.0428 mse 47.7387
+[ot_curriculum] step 21400 h 8.80 loss 1.0685 mse 62.1616
+
+--- 9.17 h elapsed
+[meanflow] step 19600 h 8.97 loss 1.0262 mse 48.7176
+[meanflow] EVAL {'step': 19661, 'train_hours': 9.000302021172311, 'tag': 'h9.0', 'fid10k_1step': 213.99062129399076}
+
+[ot_curriculum] step 21800 h 8.96 loss 1.0472 mse 41.6639
+[ot_curriculum] EVAL {'step': 21888, 'train_hours': 9.000244543353716, 'tag': 'h9.0', 'fid10k_1step': 197.06443580328482}
+
+--- 9.33 h elapsed
+[meanflow] step 19800 h 9.06 loss 0.9360 mse 27.7424
+[meanflow] step 20000 h 9.16 loss 0.8986 mse 13.5139
+
+[ot_curriculum] step 22000 h 9.05 loss 0.9633 mse 23.2342
+[ot_curriculum] step 22200 h 9.13 loss 1.0375 mse 41.1292
+
+--- 9.50 h elapsed
+[meanflow] step 20000 h 9.16 loss 0.8986 mse 13.5139
+[meanflow] step 20200 h 9.25 loss 0.9699 mse 24.1795
+
+[ot_curriculum] step 22400 h 9.21 loss 1.0507 mse 44.8975
+[ot_curriculum] step 22600 h 9.29 loss 1.0989 mse 173.8199
+
+--- 9.67 h elapsed
+[meanflow] step 20400 h 9.34 loss 1.0005 mse 44.6837
+[meanflow] step 20600 h 9.43 loss 1.0393 mse 40.1776
+
+[ot_curriculum] step 22800 h 9.38 loss 1.0387 mse 66.1563
+[ot_curriculum] step 23000 h 9.46 loss 0.9812 mse 37.6936
+
+--- 9.83 h elapsed
+[meanflow] step 20400 h 9.34 loss 1.0005 mse 44.6837
+[meanflow] step 20600 h 9.43 loss 1.0393 mse 40.1776
+
+[ot_curriculum] step 22800 h 9.38 loss 1.0387 mse 66.1563
+[ot_curriculum] step 23000 h 9.46 loss 0.9812 mse 37.6936
+
+--- 10.00 h elapsed
+[meanflow] EVAL {'step': 20749, 'train_hours': 9.500005053811604, 'tag': 'final', 'fid50k_1step': 214.54656391400133, 'fid50k_2step': 77.38950679799177}
+[meanflow] DONE
+
+[ot_curriculum] EVAL {'step': 23104, 'train_hours': 9.500348459747103, 'tag': 'final', 'fid50k_1step': 192.13487489443946, 'fid50k_2step': 66.48393330075425}
+[ot_curriculum] DONE
+
+meanflow exit code 0
+[meanflow] step 20200 h 9.25 loss 0.9699 mse 24.1795
+[meanflow] step 20400 h 9.34 loss 1.0005 mse 44.6837
+[meanflow] step 20600 h 9.43 loss 1.0393 mse 40.1776
+[meanflow] EVAL {'step': 20749, 'train_hours': 9.500005053811604, 'tag': 'final', 'fid50k_1step': 214.54656391400133, 'fid50k_2step': 77.38950679799177}
+[meanflow] DONE
+
+ot_curriculum exit code 0
+[ot_curriculum] step 22600 h 9.29 loss 1.0989 mse 173.8199
+[ot_curriculum] step 22800 h 9.38 loss 1.0387 mse 66.1563
+[ot_curriculum] step 23000 h 9.46 loss 0.9812 mse 37.6936
+[ot_curriculum] EVAL {'step': 23104, 'train_hours': 9.500348459747103, 'tag': 'final', 'fid50k_1step': 192.13487489443946, 'fid50k_2step': 66.48393330075425}
+[ot_curriculum] DONE
+
+# results
+import pandas as pd, matplotlib.pyplot as plt
+from IPython.display import Image, display
+rows, curves = [], {}
+for a in arms:
+    f = f"runs/{a}/final.json"
+    if os.path.exists(f): rows.append(json.load(open(f)))
+    curves[a] = [json.loads(l) for l in open(f"runs/{a}/fid.jsonl")] if os.path.exists(f"runs/{a}/fid.jsonl") else []
+res = pd.DataFrame(rows); print(res.to_string(index=False)); res.to_csv("results_summary.csv", index=False)
+
+fig, ax = plt.subplots(figsize=(5, 3.5))
+for a, c in curves.items():
+    pts = [(d["train_hours"], d[k]) for d in c for k in d if k.startswith("fid") and k.endswith("_1step")]
+    if pts: ax.plot(*zip(*pts), marker="o", label=a)
+ax.set_xlabel("training hours (one T4)"); ax.set_ylabel("one-step FID (lower is better)"); ax.legend(); fig.tight_layout()
+fig.savefig("fid_vs_hours.png", dpi=150); plt.show()
+
+# gradient conflict between the two parts of the MeanFlow loss (negative = they pull against each other)
+fig, ax = plt.subplots(figsize=(5, 3.5))
+for a in arms:
+    f = f"runs/{a}/diag.jsonl"
+    if os.path.exists(f):
+        d = [json.loads(l) for l in open(f)]
+        if d: ax.plot([q["train_hours"] for q in d], [q["cos"] for q in d], ".", alpha=0.6, label=a)
+ax.axhline(0, color="grey", lw=0.8)
+ax.set_xlabel("training hours"); ax.set_ylabel("cosine(grad FM part, grad consistency part)"); ax.legend(); fig.tight_layout()
+fig.savefig("gradient_conflict.png", dpi=150); plt.show()
+for a in arms:
+    for g in sorted(glob.glob(f"runs/{a}/samples_final_*step.png")):
+        print(g); display(Image(g))
+ step  train_hours   tag  fid50k_1step  fid50k_2step           arm  wall_hours stop_reason
+20749     9.500005 final    214.546564     77.389507      meanflow    9.894868      budget
+23104     9.500348 final    192.134875     66.483933 ot_curriculum    9.859670      budget
+
+
+runs/meanflow/samples_final_1step.png
+
+runs/meanflow/samples_final_2step.png
+
+runs/ot_curriculum/samples_final_1step.png
+
+runs/ot_curriculum/samples_final_2step.png

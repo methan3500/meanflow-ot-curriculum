@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+title: "Straighter Pairs, Shorter Jumps: Coupling and Interval Curricula for Training MeanFlow on a Budget"
+authors:
+  - family-names: Zhong
+    given-names: Jiling
+    affiliation: "Department of Computer Science, Troy University"
+    email: jzhong@troy.edu
+  - family-names: Momin
+    given-names: Ayan
+    affiliation: "Department of Computer Science, Troy University"
+    email: amomin@troy.edu
+license: MIT

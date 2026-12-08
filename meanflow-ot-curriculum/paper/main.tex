@@ -1,0 +1,562 @@
+%% Straighter Pairs, Shorter Jumps -- ICML 2027 submission.
+%% Overleaf: compile main.tex with pdfLaTeX (BibTeX runs automatically).
+%% With the official ICML 2027 style files (icml2027.sty, icml2027.bst) uploaded next to this file, the paper uses
+%% the official layout; without them it compiles with a close two-column stand-in of the same page size.
+%% Every number in the results comes from tables/*.tex, written by make_paper_assets.py from the training logs.
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor}
+\usepackage[hypertexnames=false]{hyperref}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+\newif\ificmlstyle
+\IfFileExists{icml2027.sty}{\icmlstyletrue}{\icmlstylefalse}
+\ificmlstyle
+  \usepackage{icml2027}%                 anonymous submission; use [accepted] for the camera-ready version
+\else
+  % ---- stand-in layout (ICML: 6.75 in text width, 9 in text height, 0.25 in column gap, 10 pt Times) ----
+  \usepackage[letterpaper,textwidth=6.75in,textheight=9in,columnsep=0.25in,top=1in]{geometry}
+  \usepackage{times}
+  \usepackage[round]{natbib}
+  \hypersetup{hidelinks}
+  \newcommand{\icmltitlerunning}[1]{}
+  \newcommand{\icmltitle}[1]{\begin{center}{\Large\bfseries #1}\end{center}\vspace{-0.5em}}
+  \newenvironment{icmlauthorlist}{\begin{center}}{\end{center}}
+  \newcommand{\icmlauthor}[2]{\mbox{#1\textsuperscript{1}}\quad}
+  \newcommand{\icmlaffiliation}[2]{}
+  \newcommand{\icmlcorrespondingauthor}[2]{}
+  \newcommand{\icmlkeywords}[1]{}
+  \newcommand{\printAffiliationsAndNotice}[1]{}
+\fi
+
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\input{tables/macros.tex}
+
+\setlength{\emergencystretch}{2em}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\sg}{\operatorname{sg}}
+
+\icmltitlerunning{Straighter Pairs, Shorter Jumps: Training MeanFlow on a Budget}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Straighter Pairs, Shorter Jumps:\\ Coupling and Interval Curricula for Training MeanFlow on a Budget}
+
+\begin{icmlauthorlist}
+\icmlauthor{Jiling Zhong}{troy}
+\icmlauthor{Ayan Momin}{troy}
+\end{icmlauthorlist}
+\icmlaffiliation{troy}{Department of Computer Science, Troy University, Troy, AL 36082, USA}
+\icmlcorrespondingauthor{Jiling Zhong}{jzhong@troy.edu}
+\icmlcorrespondingauthor{Ayan Momin}{amomin@troy.edu}
+\ificmlstyle\else
+\begin{center}\vspace{-0.6em}
+\textsuperscript{1}Department of Computer Science, Troy University, Troy, AL 36082, USA\\
+\texttt{jzhong@troy.edu}, \texttt{amomin@troy.edu}
+\end{center}
+\fi
+\icmlkeywords{one-step generation, MeanFlow, flow matching, optimal transport, curriculum learning}
+
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+MeanFlow trains one-step generators from scratch by regressing an average velocity over a time interval, but its
+published recipes assume large accelerator budgets. Two cheap changes to how training examples are drawn have been
+proposed separately: pairing noise with images by minibatch optimal transport (OT), and growing the trained interval
+from short to long. We study why and when they help. We show in closed form that under the usual independent coupling
+the MeanFlow regression target carries noise that no network can fit, that the consistency correction rescales this
+noise but never removes it, and that the OT coupling removes it; the interval length bounds how much the network's own
+Jacobian can amplify it. We then run a controlled $2\times2$ factorial study on CIFAR-10, training every configuration
+for the same number of optimizer steps on two consumer GPUs. Each change on its own lowers two-step FID
+(\FidTwoMF{} for MeanFlow, \FidTwoOT{} with OT pairing, \FidTwoCur{} with the curriculum), while one-step FID at this
+budget stays within the run-to-run spread. Their combination is not additive: it varies strongly between runs. Measured
+at the end of training, the gradients of the flow-matching and consistency parts of the loss point in opposite
+directions, and OT pairing weakens this conflict on long intervals. All experiments run in free 12-hour notebook
+sessions.
+\end{abstract}
+
+% =====================================================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Diffusion and flow models generate by integrating an ordinary differential equation over many steps
+\citep{ho2020ddpm,song2021sde,karras2022edm,lipman2023fm,liu2023rf,albergo2023si}. A large body of work removes most of
+those steps, either by distilling a trained model \citep{liu2024instaflow,yin2024dmd2} or by training a few-step model
+directly: consistency models \citep{song2023cm,song2024ict,lu2025scm}, consistency trajectory models
+\citep{kim2024ctm}, shortcut models \citep{frans2025shortcut} and inductive moment matching \citep{zhou2025imm}.
+MeanFlow \citep{geng2025meanflow} learns the \emph{average} velocity over an interval $[r,t]$ through an identity that
+links it to the instantaneous velocity. It needs no pre-trained teacher, no distillation and no curriculum, and
+follow-up work has pushed its quality further \citep{geng2025imf,pmf2026,mfrae2026}.
+
+Training MeanFlow remains expensive: one report puts it at hundreds of H100 GPU-days on ImageNet $256\times256$
+\citep{mfrae2026}. Two families of fixes target its training. The first changes \emph{which noise is paired with which
+image}. Minibatch OT couplings straighten flow-matching paths \citep{tong2024otcfm,pooladian2023multisample} and have
+been carried over to MeanFlow and shortcut models \citep{otmf2025,otdesign2026,gotfm2026,ism2025}. The second changes
+\emph{which intervals are trained when}. AlphaFlow \citep{zhang2026alphaflow} traces slow convergence to conflicting
+gradients between two parts of the MeanFlow objective and anneals from trajectory flow matching to MeanFlow;
+\citet{kim2026understanding} first form the instantaneous velocity and then move from short to long intervals; and
+EbbFlow \citep{ebbflow2026} proposes a progressive curriculum. Each fix was evaluated on its own, mostly at large
+scale, and the reason the coupling should matter for MeanFlow in particular has not been made precise.
+
+This paper asks two questions. \emph{Why} should the coupling and the interval length matter for MeanFlow's
+objective? And \emph{do} these changes still help, alone and together, when a model is trained from scratch on hardware
+that a student can use for free---two NVIDIA T4 GPUs in a 12-hour notebook session? Our contributions are:
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{An analysis of the noise in the MeanFlow target} (\S\ref{sec:analysis}). In a Gaussian model we derive
+the conditional variance of the target in closed form: independent coupling leaves irreducible noise in it for every
+interval, the consistency correction only rescales that noise, and the OT coupling removes it. In general dimension the
+interval length bounds how far the network's Jacobian can amplify the noise, which gives a reason to begin with short
+intervals.
+\item \textbf{A controlled $2\times2$ factorial study} (coupling $\times$ curriculum) on CIFAR-10 at a fixed number of
+optimizer steps, so that hardware speed cannot bias the comparison, with matched initial weights across arms
+(\S\ref{sec:exp}--\ref{sec:results}). OT pairing and the curriculum each lower two-step FID; one-step FID does not
+separate the arms at this budget; and the combination is unstable across runs.
+\item \textbf{A measurement of gradient conflict} between the flow-matching and consistency parts of the objective on a
+fixed probe set (\S\ref{sec:grads}). The two gradients are anti-aligned at the end of training in almost every run, and
+OT pairing reduces the conflict on long intervals.
+\item \textbf{Code that runs the whole study in free notebook sessions}, checkpoints atomically and resumes runs across
+sessions (supplementary material).
+\end{itemize}
+
+% =====================================================================================================
+\section{Background}
+\label{sec:background}
+
+\paragraph{Flow matching.} Let $x\sim p_{\text{data}}$ and $\epsilon\sim\mathcal N(0,I)$ be paired by a coupling
+$\pi(x,\epsilon)$, which is the independent product $p_{\text{data}}\otimes\mathcal N(0,I)$ in standard flow
+matching. The linear path $z_t=(1-t)\,x+t\,\epsilon$, $t\in[0,1]$, has conditional velocity $v=\epsilon-x$. Flow
+matching regresses the marginal velocity $\bar v(z_t,t)=\E[v\mid z_t]$, whose ODE carries noise to data
+\citep{lipman2023fm,liu2023rf,albergo2023si}. The regression loss $\E\|v_\theta(z_t,t)-v\|^2$ has the same minimizer
+as $\E\|v_\theta-\bar v\|^2$ but a floor of $\E\,\tr\Cov(v\mid z_t)$: the part of the target that the input does not
+determine.
+
+\paragraph{MeanFlow.} MeanFlow \citep{geng2025meanflow} models the average velocity
+$u(z_t,r,t)=\frac{1}{t-r}\int_r^t \bar v(z_\tau,\tau)\,d\tau$ for $r\le t$, where $z_\tau$ follows the flow-matching
+ODE. Differentiating $(t-r)\,u$ in $t$ gives the \emph{MeanFlow identity} $u=\bar v-(t-r)\,\tfrac{d}{dt}u$, where
+$\tfrac{d}{dt}u=\partial_z u\, \bar v+\partial_t u$ is a Jacobian--vector product (JVP) along the path. Replacing
+$\bar v$ by the conditional velocity $v$, a network $u_\theta$ is trained with
+\begin{equation}
+\begin{gathered}
+\mathcal L(\theta)=\E\, w\,\big\|u_\theta(z_t,r,t)-\sg(u_{\text{tgt}})\big\|^2,\\
+u_{\text{tgt}}=v-(t-r)\,\big(\partial_z u_\theta\, v+\partial_t u_\theta\big),
+\end{gathered}
+\label{eq:mf}
+\end{equation}
+with $\sg$ a stop-gradient and an adaptive per-sample weight $w=(\|\Delta\|^2+c)^{-p}$ on the error $\Delta$. A share
+of each batch has $r=t$, for which Eq.~\eqref{eq:mf} reduces to flow matching. Sampling in one step maps $\epsilon$ to
+$\epsilon-u_\theta(\epsilon,0,1)$; $k$ steps chain such jumps over a partition of $[0,1]$.
+
+\paragraph{Two parts of the objective.} Because $\tfrac{d}{dt}u_\theta$ is held fixed by the stop-gradient, the
+squared error of Eq.~\eqref{eq:mf} splits into a flow-matching part, a consistency part and a term without gradient:
+\begin{equation}
+\underbrace{\|u_\theta-v\|^2}_{\text{FM part}} + \underbrace{2(t-r)\big\langle u_\theta-v,\, \sg(\tfrac{d}{dt}u_\theta)\big\rangle}_{\text{consistency part}} + \text{const}.
+\label{eq:split}
+\end{equation}
+AlphaFlow \citep{zhang2026alphaflow} decomposes the objective into trajectory flow matching and trajectory consistency
+and reports that their gradients are strongly negatively correlated. Our split in Eq.~\eqref{eq:split} is close in
+spirit to theirs but not identical in notation; we measure its two terms directly in \S\ref{sec:grads}.
+
+% =====================================================================================================
+\section{Why coupling and interval length matter}
+\label{sec:analysis}
+
+MeanFlow regresses a target built from the conditional velocity $v=\epsilon-x$. Under an independent coupling, many
+$(x,\epsilon)$ pairs pass through the same $z_t$ with different $v$, so part of every target is noise that the input
+cannot explain. The consistency correction in Eq.~\eqref{eq:mf} is itself linear in $v$, so it carries this noise
+along. A Gaussian model makes the effect exact.
+
+\begin{proposition}\label{prop:gauss}
+Let $x\sim\mathcal N(0,\sigma^2)$, $\epsilon\sim\mathcal N(0,1)$, $z_t=(1-t)x+t\epsilon$, $v=\epsilon-x$, and write
+$s_\tau^2=(1-\tau)^2\sigma^2+\tau^2$. Let $0\le r<t<1$.
+\begin{enumerate}\setlength\itemsep{1pt}
+\item[(i)] Under the independent coupling, $\displaystyle \Var(v\mid z_t)=\sigma^2/s_t^2>0.$
+\item[(ii)] Under the OT (monotone) coupling $x=\sigma\epsilon$, $\Var(v\mid z_t)=0$; every path is a straight line
+with constant velocity, and the MeanFlow target equals $v$ for every interval.
+\item[(iii)] For any differentiable $u_\theta$, given $(z_t,r,t)$ the target $u_{\text{tgt}}$ of Eq.~\eqref{eq:mf} has
+conditional variance $\big(1-(t-r)\,\partial_z u_\theta\big)^2\,\Var(v\mid z_t)$.
+\item[(iv)] Under the independent coupling, at the exact average velocity $u_\theta=u$,
+\[
+\Var(u_{\text{tgt}}\mid z_t)=\frac{s_r^2}{s_t^2}\,\Var(v\mid z_t)=\frac{\sigma^2 s_r^2}{s_t^4}>0 .
+\]
+\end{enumerate}
+\end{proposition}
+
+A Monte Carlo check with $4\times10^6$ samples per setting matches (i) to within \MCMaxErr\% at nine settings
+of $(\sigma,t)$, and a check with $2\times10^6$ samples matches (iv) to within \MCivMaxErr\%. Part (iv) shows that even a perfectly trained network regresses a noisy target under
+the independent coupling, for every interval, and that the consistency correction rescales the flow-matching noise by
+$(s_r/s_t)^2$, which can be smaller or larger than one (Figure~\ref{fig:gauss}b). It never reaches zero. Under the OT
+coupling the target is exact. In high dimension minibatch OT only approximates the OT coupling, so the proposition
+predicts the direction of the effect, not its size.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_gaussian.pdf}
+\caption{Noise in the regression targets of the Gaussian model of Proposition~\ref{prop:gauss}. \textbf{(a)} Conditional
+variance of the flow-matching target, Proposition~\ref{prop:gauss}(i) (lines), with a Monte Carlo estimate from
+$4\times10^6$ samples (dots); under the OT coupling it is zero. \textbf{(b)} Conditional variance of the MeanFlow target at
+the exact average velocity, Proposition~\ref{prop:gauss}(iv), for data scale $\sigma=0.5$, close to the per-pixel
+standard deviation of CIFAR-10 scaled to $[-1,1]$. Each curve starts at the flow-matching value (interval length 0).}
+\label{fig:gauss}
+\end{figure}
+
+Part (iii) generalizes beyond the Gaussian model. In $d$ dimensions, write $J=\partial_z u_\theta(z_t,r,t)$ and
+$\Sigma_v=\Cov(v\mid z_t)$.
+
+\begin{corollary}\label{cor:bound}
+Given $(z_t,r,t)$, $\Cov(u_{\text{tgt}}\mid z_t)=(I-(t-r)J)\,\Sigma_v\,(I-(t-r)J)^\top$, and
+\[
+\tr\Cov(u_{\text{tgt}}\mid z_t)\le\big(1+(t-r)\,\|J\|_2\big)^2\,\tr\Sigma_v .
+\]
+If the interval length is capped at $g$, the factor is at most $(1+g\|J\|_2)^2$.
+\end{corollary}
+
+Early in training the Jacobian of $u_\theta$ is not controlled, and a large $\|J\|_2$ on long intervals can multiply the
+flow-matching noise. Capping the interval length caps this amplification, and as $g\to0$ the target reduces to the
+flow-matching target. This motivates a curriculum that starts with short intervals and lengthens them as training
+proceeds. Lowering $\tr\Sigma_v$ through the coupling and capping $(t-r)$ through the curriculum act on the two factors
+of the same bound, which is why we study them together.
+
+\begin{remark}
+Proposition~\ref{prop:gauss} and Corollary~\ref{cor:bound} concern the variance of the regression target, which sets a
+floor on the loss and adds noise to every gradient. They do not say how much this noise slows training of a deep
+network; that is an empirical question, addressed next.
+\end{remark}
+
+% =====================================================================================================
+\section{Method}
+\label{sec:method}
+
+We keep MeanFlow's objective, network, sampler and adaptive weight, and change two things in how training examples are
+drawn (Algorithm~\ref{alg:step}).
+
+\paragraph{Minibatch OT pairing.} For a batch $\{x_i\}_{i=1}^B$ and noise $\{\epsilon_j\}_{j=1}^B$ we solve the
+assignment problem $\min_\sigma\sum_i\|x_i-\epsilon_{\sigma(i)}\|^2$ exactly with the Hungarian method
+\citep{kuhn1955hungarian} and pair $x_i$ with $\epsilon_{\sigma(i)}$, as in minibatch OT flow matching
+\citep{tong2024otcfm,pooladian2023multisample}. For $B=128$ the assignment takes about 0.7\,ms on one CPU core (median
+of 200 solves), small next to a training step that includes a JVP.
+
+\paragraph{Short-to-long interval curriculum.} With training progress $\tau\in[0,1]$ (the fraction of optimizer steps
+done), we cap the interval length at
+\begin{equation}
+\begin{gathered}
+g(\tau)=g_0+(1-g_0)\min(1,\tau/\kappa),\\
+r\leftarrow\max\big(r,\ t-g(\tau)\big),
+\end{gathered}
+\label{eq:cap}
+\end{equation}
+after $(t,r)$ are drawn as in MeanFlow. We use $g_0=0.05$ and $\kappa=0.4$: the cap reaches the full range after 40\%
+of training, so the last 60\% of training uses exactly the plain MeanFlow distribution of intervals. The idea follows
+\citet{kim2026understanding}, who form the instantaneous velocity first and then move from short to long intervals;
+ours is a one-line, schedule-free version whose cap is the $g$ of Corollary~\ref{cor:bound}.
+
+\begin{algorithm}[t]
+\caption{One training step (changes to MeanFlow in \textcolor{red!70!black}{red})}
+\label{alg:step}
+\begin{algorithmic}[1]
+\STATE Sample images $\{x_i\}_{i=1}^B$ and noise $\{\epsilon_i\}_{i=1}^B$
+\STATE \textcolor{red!70!black}{$\sigma\leftarrow\arg\min_\sigma\sum_i\|x_i-\epsilon_{\sigma(i)}\|^2$;\ \ $\epsilon_i\leftarrow\epsilon_{\sigma(i)}$}
+\STATE Draw $(t_i,r_i)$; set $r_i=t_i$ for 75\% of rows
+\STATE \textcolor{red!70!black}{$r_i\leftarrow\max\big(r_i,\ t_i-g(\tau)\big)$}
+\STATE $z_i=(1-t_i)x_i+t_i\epsilon_i$,\ \ $v_i=\epsilon_i-x_i$
+\STATE $(u_i, \dot u_i)\leftarrow\textsc{JVP}\big(u_\theta,(z_i,r_i,t_i),(v_i,0,1)\big)$
+\STATE $u^{\text{tgt}}_i\leftarrow\sg\big(v_i-(t_i-r_i)\,\dot u_i\big)$
+\STATE Update $\theta$ on $\frac1B\sum_i w_i\,\|u_\theta(z_i,r_i,t_i)-u^{\text{tgt}}_i\|^2$; update the EMA
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Measuring gradient conflict.} To test whether the two changes act on the conflict between the two parts of
+Eq.~\eqref{eq:split}, we compute the gradient of each part with respect to all network weights on a \emph{fixed} probe
+set: the same images, noise and $(t,r)$ draws for every arm and run, drawn from a separate random generator so that
+the training randomness is untouched. The probe uses the arm's own coupling and its curriculum cap at the measured
+point of training. We report the cosine between the two gradients and the ratio of their norms, over all probe
+samples with $r<t$ and separately for long intervals ($t-r>0.3$). At the end of training we measure the EMA model on
+4{,}096 probe samples. A fixed probe matters: in pilot runs, the cosine measured on single minibatches of 64 samples
+varied between $-0.93$ and $+0.85$ from one measurement to the next and did not separate the arms.
+
+% =====================================================================================================
+\section{Experimental setup}
+\label{sec:exp}
+
+\paragraph{Data and model.} Unconditional CIFAR-10 \citep{krizhevsky2009cifar} ($32\times32$, 50k training images,
+random horizontal flips, pixels scaled to $[-1,1]$). The network is a DDPM-style U-Net \citep{ho2020ddpm} with 14.6M
+parameters (base width 96, channel multipliers $(1,2,2)$, two residual blocks per level, self-attention at
+$16\times16$ and in the middle block), conditioned on $t$ and $t-r$ through sinusoidal embeddings. Attention is written
+out explicitly so that forward-mode differentiation through it works.
+
+\paragraph{Training.} All arms share one recipe: batch 128, Adam \citep{kingma2015adam} with learning rate
+$2\times10^{-4}$ and a 1{,}000-step linear warm-up, gradient clipping at 1.0, EMA decay 0.9995, $(t,r)$ from two
+logit-normal draws ($\mu=-0.4$, $s=1$) sorted so that $r\le t$, 25\% of each batch with $r<t$, and adaptive weight
+$p=0.75$, $c=10^{-3}$. The JVP uses \texttt{torch.func.jvp} in fp32, since T4 GPUs have no bfloat16. These settings were
+chosen for a small budget once and were not tuned per arm (Appendix~\ref{app:hparams}).
+
+\paragraph{Arms.} \emph{MeanFlow} (independent coupling, no curriculum), \emph{+OT}, \emph{+Curriculum} and
+\emph{+Both}. Within one random seed every arm starts from the same initial weights and draws the same data order, so
+the arms differ only in the two factors.
+
+\paragraph{Step-budget study (main).} All four arms are trained for exactly 9{,}000 optimizer steps, with
+\NRunsWord{} independent runs per arm. A fixed step count removes the effect of GPU speed, which varies between
+notebook machines by more than 10\%.
+
+\paragraph{Time-budget comparison.} As a secondary check closer to practice, MeanFlow and +Both were each trained for
+9.5 hours on one T4 GPU, one run each; we report the curve and the final values without error bars.
+
+\paragraph{Evaluation.} FID \citep{heusel2017fid} between 50k samples of the EMA model and the 50k training images,
+with the Inception weights of \texttt{pytorch-fid} \citep{seitzer2020pytorchfid}, at one step ($1\to0$) and two steps
+($1\to0.5\to0$). During training we log one-step FID on 10k samples every 1{,}500 steps. All samples use the same noise
+across arms.
+
+\paragraph{Compute.} Kaggle notebooks with two T4 GPUs (16\,GB each), one run per GPU. A run of 9{,}000 steps takes
+about four hours including evaluation. Runs that do not finish within a 12-hour session pause with a checkpoint and
+resume in the next one (Appendix~\ref{app:repro}).
+
+% =====================================================================================================
+\section{Results}
+\label{sec:results}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_results.pdf}
+\caption{\textbf{(a, b)} FID-50k after 9{,}000 optimizer steps at one and two sampling steps. Dots are individual runs
+(\NRunsWord{} per arm), bars the arm mean; the grey line marks the MeanFlow mean. \textbf{(c)} One-step FID-10k during
+training under a fixed 9.5-hour budget on one T4 GPU, one run per method. +Both is worse at first, while the curriculum
+restricts it to short intervals, and lower at every later point.}
+\label{fig:results}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{FID-50k after 9{,}000 optimizer steps on CIFAR-10 (lower is better), mean $\pm$ standard deviation over $n$
+independent runs per arm. The lowest mean in each column is in bold.}
+\label{tab:results}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{tables/results.tex}
+\end{table}
+
+\paragraph{Each change lowers two-step FID.} Table~\ref{tab:results} and Figure~\ref{fig:results}b show the main
+result. OT pairing lowers two-step FID from \FidTwoMF{} to \FidTwoOT, and the interval curriculum to \FidTwoCur.
+% re-check the next sentence after adding runs
+The effect is larger than the run-to-run spread: every +OT run (\MinTwoOT--\MaxTwoOT) and every +Curriculum run
+(\MinTwoCur--\MaxTwoCur) has a lower two-step FID than every MeanFlow run (\MinTwoMF--\MaxTwoMF). Comparing +OT with
+MeanFlow on runs that share initial weights and data order, OT pairing lowers two-step FID in every pair, by
+\PairTwoOT{} on average. Both results agree with the analysis of \S\ref{sec:analysis}: OT pairing lowers the noise in
+the target, and the curriculum limits how far the network's Jacobian can amplify it while the network is still poor.
+
+\paragraph{One-step FID does not separate the arms at this budget.} After 9{,}000 steps every arm has a mean one-step
+FID between \FidOneBoth{} and \FidOneMF{}, and the spread between runs of the same arm is as large as the differences
+between arms: the two MeanFlow runs differ by about 15 points (\MinOneMF{} and \MaxOneMF). The ordering of the means
+favours the modified arms, but with \NRunsWord{} runs per arm it is not evidence. At this budget the models are good
+enough at two steps for the training changes to matter, and not yet at one step, where every arm is far from
+converged.
+
+\paragraph{The two changes do not add up.} +Both has the lowest mean one-step FID (\FidOneBoth) but a two-step FID of
+\FidTwoBoth{} $\pm$ \SdTwoBoth, the largest spread of any arm: one run reaches \MinTwoBoth, among the lowest two-step values in
+the study, and the other \MaxTwoBoth, higher than either MeanFlow run. The mean is therefore no better than +OT alone
+and worse than the curriculum alone. We discuss possible reasons in \S\ref{sec:discussion}; with the present number of
+runs we cannot tell an unstable interaction from a large run-to-run variance that the combination happens to expose.
+
+\paragraph{Under a fixed time budget.} In the time-budget comparison (Figure~\ref{fig:results}c), +Both is worse than
+MeanFlow after 1.5 hours, while its cap still limits it to short intervals, and lower at every later evaluation. After
+9.5 hours it reaches one-step FID-50k \TBBothOne{} against \TBMFOne{} for MeanFlow, and two-step \TBBothTwo{} against
+\TBMFTwo. Part of this gap comes from speed: the two runs used different GPUs and completed \TBBothSteps{} and
+\TBMFSteps{} steps. The gap does not come from speed alone: after 7.5 hours (18{,}239 steps) +Both had one-step
+FID-10k 184.6, while MeanFlow reached 214.0 only after 9 hours (19{,}661 steps). This comparison has one run per method and serves as a check on practical relevance; it also shows
+that a budget shorter than the curriculum favours plain MeanFlow.
+
+% =====================================================================================================
+\section{Gradient conflict}
+\label{sec:grads}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_gradients.pdf}
+\caption{Cosine between the gradients of the flow-matching and consistency parts of Eq.~\eqref{eq:split}, measured
+at the end of training on each run's EMA model with 4{,}096 fixed probe samples. Dots are runs, bars the arm mean;
+negative values mean that the two parts pull the weights in opposite directions.}
+\label{fig:grads}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{End-of-training gradient statistics of the two parts of Eq.~\eqref{eq:split}, on the EMA model with 4{,}096
+fixed probe samples: cosine over all samples with $r<t$ and over long intervals, and the norm ratio
+$\|\nabla\text{consistency}\|/\|\nabla\text{FM}\|$. Mean $\pm$ standard deviation over runs.}
+\label{tab:grads}
+\small
+\setlength{\tabcolsep}{2.4pt}
+\input{tables/gradients.tex}
+\end{table}
+
+\paragraph{The two parts of the objective conflict.} At the end of training the gradients of the flow-matching and
+consistency parts point in opposite directions in \NegCosRuns{} of \AllCosRuns{} runs (Figure~\ref{fig:grads},
+Table~\ref{tab:grads}); for plain MeanFlow the cosine is \CosMF. This agrees with the negative correlation reported by
+AlphaFlow \citep{zhang2026alphaflow} at large scale, measured here with a different split of the objective, at small
+scale and on a fixed probe. The consistency gradient is the larger of the two, by a factor of
+\RatioMin--\RatioMax{} across runs, so it does not swamp the flow-matching gradient but has the larger share of the
+update.
+
+\paragraph{OT pairing weakens the conflict on long intervals.} On long intervals the cosine is \CosLongMF{} for
+MeanFlow and \CosLongOT{} with OT pairing, and both +OT runs are less negative than both MeanFlow runs. Long intervals
+are where the consistency correction $(t-r)\tfrac{d}{dt}u_\theta$ is largest, and Corollary~\ref{cor:bound} says this is
+where the coupling noise is amplified most. The curriculum does not change the end-of-training conflict (\CosCur{}
+overall, \CosLongCur{} on long intervals); this is expected, since for the last 60\% of training it trains exactly the
+MeanFlow interval distribution. Its effect on FID must then come from the early phase of training, which our
+end-of-training measurement does not see.
+
+\paragraph{The combination is again the outlier.} +Both has the weakest mean conflict (\CosBoth) and by far the largest
+spread: one of its runs has a slightly positive cosine and the other one as negative as MeanFlow. Its large spread in
+two-step FID (\S\ref{sec:results}) is mirrored here. With \NRunsWord{} runs per arm we do not test whether the cosine
+predicts FID across runs.
+
+% =====================================================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{What the analysis explains.} Proposition~\ref{prop:gauss} and Corollary~\ref{cor:bound} identify two
+factors in the noise of the MeanFlow target: the conditional variance of $v$, set by the coupling, and its
+amplification by $(I-(t-r)J)$, bounded by the interval length. The experiments confirm that acting on either factor
+alone improves two-step quality, and the gradient measurement shows that the coupling acts where the analysis says it
+should, on long intervals. The analysis does not predict that the two effects add up, because the bound is a product:
+once one factor is small, shrinking the other gains less.
+
+\paragraph{Why might the combination be unstable?} We see two candidate explanations, which our data do not separate.
+First, with minibatch OT the pairing depends on the whole batch, and with the curriculum the early phase trains only
+short intervals, where the target is close to the flow-matching target; together, the network may commit early to the
+straight paths of a few batch-level pairings and later meet the full interval range with a Jacobian shaped by them.
+Second, variance between runs is large at this budget for every arm, and the combination may simply sample it more
+widely. More runs per arm, and the training-time gradient curves that our code logs every 500 steps, can distinguish
+these.
+
+\paragraph{Practical advice at small budgets.} If only one change is affordable, our results favour either one alone
+over the combination: both lower two-step FID in every run, cost almost nothing per step, and need a few lines of code.
+The curriculum should be shorter than the training budget, because it costs early progress (Figure~\ref{fig:results}c).
+One-step quality needs a larger budget than ours before such comparisons become reliable.
+
+% =====================================================================================================
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Few-step generation.} Distillation turns a trained multi-step model into a few-step one
+\citep{liu2024instaflow,yin2024dmd2}. Consistency models \citep{song2023cm,song2024ict,lu2025scm}, consistency
+trajectory models \citep{kim2024ctm}, shortcut models \citep{frans2025shortcut,ism2025}, inductive moment matching
+\citep{zhou2025imm} and MeanFlow \citep{geng2025meanflow} train few-step models directly. Improved MeanFlow
+\citep{geng2025imf}, pixel MeanFlow \citep{pmf2026}, SoFlow \citep{soflow2025} and MeanFlow on representation
+autoencoders \citep{mfrae2026} improve quality, remove the JVP or reduce cost. We do not change the model class; we
+change how its training examples are drawn.
+
+\paragraph{Training MeanFlow.} AlphaFlow \citep{zhang2026alphaflow} identifies the gradient conflict and anneals the
+objective from trajectory flow matching to MeanFlow; \citet{kim2026understanding} schedule intervals from short to
+long; EbbFlow \citep{ebbflow2026} proposes a progressive curriculum. A two-phase curriculum over time steps also speeds
+up flow matching on CIFAR-10 \citep{sun2026curriculum}. We test the simplest such curriculum together with a coupling
+change at a fixed small budget, and give a reason, through Corollary~\ref{cor:bound}, why the interval length matters
+for the noise in the target.
+
+\paragraph{Couplings.} Minibatch OT couplings straighten flow-matching paths and lower the variance of its targets
+\citep{tong2024otcfm,pooladian2023multisample}. They have been combined with MeanFlow for 3D point clouds
+\citep{otmf2025}, with a designed OT prior for one-step image generation \citep{otdesign2026}, through gradient-aware
+coupling selection \citep{gotfm2026}, and with scaled OT for shortcut models \citep{ism2025}. To our knowledge none of
+these studies the coupling jointly with an interval curriculum or derives its effect on the MeanFlow target.
+
+\paragraph{Gradient conflict.} Conflicting gradients between loss terms slow multi-task learning and motivate gradient
+surgery \citep{yu2020pcgrad}; AlphaFlow brings this view to MeanFlow. We measure the conflict on a fixed probe set and
+relate it to the coupling.
+
+% =====================================================================================================
+\section{Limitations}
+\label{sec:limits}
+
+Our models are far from state-of-the-art quality: one-step FID stays above 190 and two-step FID above 60, against
+single-digit published CIFAR-10 numbers obtained with orders of magnitude more compute. Our conclusions concern which
+training choices help at a small budget and may change with longer training. We use \NRunsWord{} runs per arm, which
+is enough to show the two-step effects of the single changes, where runs of different arms do not overlap, but not to
+rank the arms at one step or to characterize the combination; we report every run instead of significance tests. We
+use one dataset, one architecture and hyperparameters that were not tuned per arm. With $B=128$ in 3{,}072
+dimensions, minibatch OT is a coarse approximation of the OT coupling. Proposition~\ref{prop:gauss} is a
+one-dimensional model, and Corollary~\ref{cor:bound} is an upper bound. Our gradient measurement is taken at the end of
+training and cannot see the early phase in which the curriculum acts.
+
+% =====================================================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Under the usual independent coupling, the MeanFlow target carries noise that the consistency correction rescales but
+never removes, and that the network's Jacobian can amplify on long intervals. Pairing noise with images by minibatch OT
+and growing the trained interval from short to long act on these two factors. On two free GPUs each lowers two-step
+FID on its own at almost no cost, and OT pairing weakens the conflict between the two parts of the objective on long
+intervals. Their combination is not additive and varies strongly between runs; understanding this interaction, and
+testing the effects at one step with larger budgets, are the natural next steps.
+
+\section*{Impact Statement}
+This paper presents work whose goal is to advance the field of machine learning, in particular to make the training of
+fast generative models accessible on low-cost hardware. Image generators can be misused to create misleading content;
+our models are small, trained on CIFAR-10 and far below the quality at which such misuse is a concern.
+
+\bibliography{references}
+\ificmlstyle\bibliographystyle{icml2027}\else\bibliographystyle{plainnat}\fi
+
+% =====================================================================================================
+\newpage
+\appendix
+\onecolumn
+
+\section{Hyperparameters}
+\label{app:hparams}
+
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+Setting & Value \\
+\midrule
+Network & U-Net, base width 96, multipliers (1, 2, 2), 2 residual blocks per level, attention at $16\times16$ and middle \\
+Parameters & 14.6M \\
+Batch size & 128 \\
+Optimizer & Adam, learning rate $2\times10^{-4}$, $\beta=(0.9,0.999)$, 1{,}000-step linear warm-up, clipping 1.0 \\
+EMA & decay $\min(0.9995,\ (1+k)/(10+k))$ at step $k$ \\
+$(t,r)$ sampler & two logit-normal draws ($\mu=-0.4$, $s=1$), sorted; 25\% of rows keep $r<t$, the rest $r=t$ \\
+Adaptive weight & $p=0.75$, $c=10^{-3}$ \\
+OT pairing & exact assignment per batch of 128, squared Euclidean cost (Hungarian method) \\
+Curriculum & $g_0=0.05$, $\kappa=0.4$ \\
+Training length & 9{,}000 optimizer steps (step-budget study); 9.5 hours (time-budget comparison) \\
+Precision & fp32 (T4 GPUs have no bfloat16) \\
+Evaluation & EMA model; FID-50k against the 50k training images; 1 step ($1\to0$) and 2 steps ($1\to0.5\to0$) \\
+Gradient probe & 1{,}024 fixed samples every 500 steps; 4{,}096 on the EMA model at the end; long intervals: $t-r>0.3$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Reproducibility and compute}
+\label{app:repro}
+
+Each Kaggle session provides two T4 GPUs for up to 12 hours. The notebook trains one run per GPU from a queue,
+checkpoints every 20 minutes with atomic writes, pauses every run before the session limit, and resumes it from its
+checkpoint in the next session when the previous output is attached as input. Before the long runs, a check of a few
+minutes trains each code path briefly on each GPU, pauses it, resumes it and evaluates it, so that errors surface
+early. The time-budget comparison used $2\times9.5$ GPU-hours and the step-budget study about four GPU-hours per run.
+The notebook, the training script and the script that produces every figure and table of this paper from the training
+logs are in the supplementary material.
+
+\section*{Use of generative AI}
+An AI assistant was used to help write and debug the training and analysis code, to search and summarize related work,
+and to draft and edit the text and figures. All experiments were run by the authors; every reported number comes from
+the logged outputs of those runs through the included scripts, and the authors checked the derivations, the code and
+the final text.
+
+\end{document}
